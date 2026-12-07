@@ -44,7 +44,7 @@ var CentersPlugin = {
   },
 
   loadModule(folder, files, symbol) {
-    const scope = { Zotero, Services, ChromeUtils, IOUtils, PathUtils };
+    const scope = { Zotero, Services, ChromeUtils, IOUtils, PathUtils, Cc, Ci };
     const rootURI = this.rootURI + "modules/" + folder + "/";
     for (const file of files) Services.scriptloader.loadSubScript(rootURI + file, scope, "UTF-8");
     return { plugin: scope[symbol], rootURI };
@@ -59,8 +59,9 @@ var CentersPlugin = {
     const merge = this.loadModule("title-merge", ["core.js", "engine.js", "plugin.js"], "TitleMergePlugin");
     const metadata = this.loadModule("metadata", ["core.js", "sources.js", "engine.js", "plugin.js"], "CentersMetadataPlugin");
     const collections = this.loadModule("collections", ["plugin.js"], "CentersCollectionsPlugin");
+    const pdfCopy = this.loadModule("pdf-copy", ["plugin.js"], "CentersPDFCopyPlugin");
     this.modules = { search: search.plugin, inline: inline.plugin, merge: merge.plugin, metadata: metadata.plugin,
-      collections: collections.plugin, notes: CentersNotes, metrics: CentersMetrics };
+      collections: collections.plugin, pdfCopy: pdfCopy.plugin, notes: CentersNotes, metrics: CentersMetrics };
     search.plugin.init({ ...info, rootURI: search.rootURI });
     collections.plugin.init(search.plugin);
     await merge.plugin.init({ ...info, rootURI: merge.rootURI });
@@ -73,18 +74,18 @@ var CentersPlugin = {
   addToWindow(window) {
     if (!this.ready || this.windows.has(window)) return;
     this.windows.add(window);
-    for (const name of ["search", "inline", "merge", "metrics", "metadata", "collections"]) this.modules[name]?.addToWindow(window);
+    for (const name of ["search", "inline", "merge", "metrics", "metadata", "collections", "pdfCopy"]) this.modules[name]?.addToWindow(window);
   },
 
   async removeFromWindow(window) {
     if (!this.windows.has(window)) return;
-    for (const name of ["collections", "inline", "merge", "search", "metrics", "metadata"]) await this.modules[name]?.removeFromWindow(window);
+    for (const name of ["pdfCopy", "collections", "inline", "merge", "search", "metrics", "metadata"]) await this.modules[name]?.removeFromWindow(window);
     this.windows.delete(window);
   },
 
   async shutdown(restoreLegacy = false) {
     this.ready = false;
-    for (const name of ["collections", "metadata", "inline", "merge", "search", "metrics", "notes"]) await this.modules[name]?.shutdown();
+    for (const name of ["pdfCopy", "collections", "metadata", "inline", "merge", "search", "metrics", "notes"]) await this.modules[name]?.shutdown();
     this.windows.clear();
     if (restoreLegacy) await this.restoreLegacy();
   }

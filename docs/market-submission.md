@@ -1,8 +1,8 @@
 **zotero-centers** 已收录于 Zotero 中文插件商店，支持 Zotero **10.0.x**。商店通过现有条目自动采集正式发行版。
 
 - 仓库：https://github.com/mapengsen/zotero-centers
-- 正式发行版：https://github.com/mapengsen/zotero-centers/releases/tag/v1.2.14
-- 安装包：https://github.com/mapengsen/zotero-centers/releases/download/v1.2.14/zotero-centers-1.2.14.xpi
+- 正式发行版：https://github.com/mapengsen/zotero-centers/releases/tag/v1.2.15
+- 安装包：https://github.com/mapengsen/zotero-centers/releases/download/v1.2.15/zotero-centers-1.2.15.xpi
 - 插件商店：https://plugins.zotero-chinese.com/
 - 自动更新：https://github.com/mapengsen/zotero-centers/releases/latest/download/updates.json
 - 插件 ID：`zotero-centers@mapengsen.github.io`
@@ -18,5 +18,7 @@
 1.2.10 随包提供 ISO 4 期刊简称库，支持按 ISSN 或完整刊名匹配。批量元数据查询对各来源独立排队并自动重试临时错误，日期冲突时可先写入其他字段。新版还会清理题名中的等宽字体标记，修复旧条目通过 Zotero 引用到 Word 时显示 `<tt>` 的问题。验证报告见 `docs/validation-1.2.10.json`。
 
 1.2.14 默认开启「自动定位分类」。选中文献即可展开并标黄所属分类，保留其他分支的展开状态和当前搜索结果。左侧工具栏也可以一键折叠目录。验证报告见 `docs/validation-1.2.14.json`。
+
+1.2.15 在 Windows 上新增「复制 PDF」。选中文献或 PDF 附件后，可以从顶部工具栏或右键菜单复制文件，再粘贴到目标位置。验证报告见 `docs/validation-1.2.15.json`。
 
 收录记录见 [中文插件商店 #357](https://github.com/zotero-chinese/zotero-plugins/issues/357) 和 [插件爬虫 #306](https://github.com/syt2/zotero-addons-scraper/pull/306)。

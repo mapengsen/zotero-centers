@@ -9,7 +9,7 @@ async function startup(info) {
       ["content", "zotero-centers-merge", info.rootURI + "modules/title-merge/"],
       ["content", "zotero-centers-metadata", info.rootURI + "modules/metadata/"]
     ]);
-  const scope = { Zotero, Services, ChromeUtils, IOUtils, PathUtils };
+  const scope = { Zotero, Services, ChromeUtils, IOUtils, PathUtils, Cc: Components.classes, Ci: Components.interfaces };
   for (const file of ["notes-core.js", "notes.js", "metrics-core.js", "metrics.js", "centers.js"]) {
     Services.scriptloader.loadSubScript(info.rootURI + file, scope, "UTF-8");
   }

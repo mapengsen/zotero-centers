@@ -293,15 +293,21 @@ var SuitePromise = (async () => {
     const outsidePair=[await item('journalArticle','Batch outside',{DOI:'10.1000/outside'}),await item('preprint','Batch outside',{DOI:'10.1000/outside'})];
     const noMatchPair=[await item('journalArticle','No match One',{DOI:'10.1000/no-title'}),await item('preprint','No match Two',{DOI:'10.1000/no-title'})];
     await batchAddon.enable();
-    await w.ZoteroPane.collectionsView.selectByID('D'+Zotero.Libraries.userLibraryID);
-    await w.ZoteroPane.itemsView.waitForLoad();
+    const duplicatesID = 'D' + Zotero.Libraries.userLibraryID;
     const filterBatch = async (text, records, requiredRecords = records) => {
       const ids = new Set(records.filter(item => !item.deleted).map(item => item.id));
       const pane = w.ZoteroPane;
       const search = w.document.getElementById('zotero-tb-search').searchTextbox;
       await waitUntil(async () => {
-        // The Zoplicate enable/refresh can replace the duplicate view after the search call.
+        // Zoplicate can reload the sidebar while it starts. Select Duplicate Items
+        // once that reload leaves its row available and the native list follows it.
+        const tree = pane.collectionsView;
+        if (tree.selection.selectEventsSuppressed) return false;
+        if (pane.getCollectionTreeRows()[0]?.id !== duplicatesID) {
+          await tree.selectByID(duplicatesID);
+        }
         if (pane.itemsView?.viewMode !== 'duplicates') return false;
+        await pane.itemsView.waitForLoad();
         search.value = text;
         await pane.search();
         const visible = new Set(pane.getSortedItems().filter(item => item.isRegularItem()).map(item => item.id));

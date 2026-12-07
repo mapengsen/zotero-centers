@@ -390,6 +390,46 @@ var IntegrationPromise = (async () => {
       assert(Zotero.Prefs.get(collections.autoLocatePref, true) === false
         && doc.getElementById(toggle.id)?.getAttribute("aria-pressed") === "false", "Reopening the toolbar lost the saved disabled setting");
     });
+    if (Zotero.isWin) await check("Toolbar and item menu copy the selected local PDF from the native item list", async () => {
+      const item = await makeItem("CentersCopyPDFProbe", parent);
+      const pdf = await Zotero.Attachments.importFromFile({ file: PathUtils.join(TEST_ROOT, "tests", "paper.pdf"), parentItemID: item.id });
+      const path = await pdf.getFilePathAsync();
+      const toolbar = doc.getElementById("centers-copy-pdf-toolbar");
+      assert(toolbar?.previousElementSibling.classList.contains("global-search-status"), "Copy button is missing beside global search");
+      const plugin = Centers.modules.pdfCopy;
+      const { copyFile, notify } = plugin;
+      const copiedPaths = [];
+      plugin.copyFile = file => copiedPaths.push(file);
+      plugin.notify = () => {};
+      try {
+        await searchUI("CentersCopyPDFProbe");
+        await pane.itemsView.selectItems([item.id]);
+        await wait(() => !toolbar.disabled, "Copy button was not enabled for a search result with a PDF");
+        toolbar.click();
+        await wait(() => copiedPaths.length === 1 && !toolbar.disabled, "Toolbar did not copy a PDF");
+        assert(copiedPaths[0] === path && docIDs().join() === String(item.id), "Toolbar copied the wrong file or changed the search results");
+
+        await search.clear(search.windows.get(w));
+        await pane.collectionsView.selectByID("C" + parent.id);
+        await pane.itemsView.selectItems([pdf.id]);
+        const popup = doc.getElementById("zotero-itemmenu");
+        for (let i = 0; i < 2; i++) {
+          await pane.buildItemContextMenu();
+          popup.dispatchEvent(new w.Event("popupshowing"));
+          const menu = doc.getElementById("centers-copy-pdf-menu");
+          assert(menu?.previousElementSibling.classList.contains("zotero-menuitem-show-file"), "Copy menu is missing beside Show File");
+          menu.dispatchEvent(new w.Event("command"));
+          await wait(() => copiedPaths.length === i + 2 && !toolbar.disabled, "Item menu did not copy the selected attachment");
+          assert(copiedPaths.at(-1) === path, "Item menu copied the wrong attachment");
+        }
+        await pane.itemsView.selectItems([item.id, a.id]);
+        assert(pane.getSelectedItems(true).length === 2, "Multiple-selection fixture did not select two visible items");
+        await wait(() => toolbar.disabled, "Multiple selection did not disable the single-file command");
+      } finally {
+        Object.assign(plugin, { copyFile, notify });
+        await search.clear(search.windows.get(w));
+      }
+    });
     const info = { id: Centers.id, version: Centers.version, rootURI: Centers.rootURI };
     await suite("Editable Notes", "suite-notes.js", "notes.json");
     await suite("Metadata", "suite-metadata.js", "metadata.json");

@@ -1,9 +1,9 @@
 {
   "repository": "https://github.com/mapengsen/zotero-centers",
-  "release": "https://github.com/mapengsen/zotero-centers/releases/tag/v1.2.14",
-  "version": "1.2.14",
-  "commit": "d0305875de916ff53b3910ea66b97b7a6a1fa0f0",
-  "sha256": "d58661ce68a49bc187196cdf5aeb69ef55fcac6b6496922f0412c5eb4e709721",
+  "release": "https://github.com/mapengsen/zotero-centers/releases/tag/v1.2.15",
+  "version": "1.2.15",
+  "commit": "7be8d81f13ce45eae8faf3433d46aa5ec1fb9913",
+  "sha256": "69415d44918818c6210dddf71034d99e293e3d2e38e2e3db383ba41a1c29e3bb",
   "chineseStoreSubmission": "https://github.com/zotero-chinese/zotero-plugins/issues/357",
   "catalogChange": "https://github.com/zotero-chinese/zotero-plugins/compare/main...mapengsen:zotero-plugins:add-zotero-centers",
   "scraperPullRequest": "https://github.com/syt2/zotero-addons-scraper/pull/306",
@@ -13,21 +13,21 @@
     "mapengsen/zotero-plugins",
     "mapengsen/zotero-addons-scraper"
   ],
-  "verifiedAt": "2026-11-16T09:24:13.739037+00:00",
-  "buildCheck": "https://github.com/mapengsen/zotero-centers/actions/runs/43839195007",
-  "storeStatus": "Listed; both public catalogs currently offer 1.2.10. GitHub release 1.2.14 is verified and awaiting scheduled collection.",
+  "verifiedAt": "2026-12-07T02:18:56.096141+00:00",
+  "buildCheck": "https://github.com/mapengsen/zotero-centers/actions/runs/47734650776",
+  "storeStatus": "Listed; version 1.2.15 is public on GitHub and awaiting scheduled collection by the Chinese store.",
   "scraperMerged": true,
-  "releaseVerifiedAt": "2026-11-16T09:24:13.739037+00:00",
-  "storeUpdatedForVersion": "1.2.10",
+  "releaseVerifiedAt": "2026-12-07T02:18:56.096141+00:00",
+  "storeUpdatedForVersion": "1.2.14",
   "storeIndexedVersions": [
-    "1.2.10"
+    "1.2.14"
   ],
   "scraperIndexedVersions": [
-    "1.2.10"
+    "1.2.14"
   ],
   "storeAutomaticUpdates": true,
   "storeURL": "https://plugins.zotero-chinese.com/",
   "catalogPullRequest": "https://github.com/zotero-chinese/zotero-plugins/pull/363",
   "storeCatalog": "https://raw.githubusercontent.com/zotero-chinese/zotero-plugins/gh-pages/plugins.json",
-  "storeVerifiedAt": "2026-11-16T09:24:13.739037+00:00"
+  "storeVerifiedAt": "2026-12-07T02:18:56.096141+00:00"
 }

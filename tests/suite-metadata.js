@@ -166,12 +166,52 @@ var SuitePromise = (async () => {
       await open("import");
       get("entries").value = `PMID:31680159\n${titlePlink}`;
       await lookup();
-      assert(cards()[0].textContent.includes("已有此 DOI"), "PMID duplicate missing");
+      assert(cards()[0].textContent.includes("已在目标分类"), "PMID match in target collection missing");
       const matches = cards()[1].querySelector(".title-candidates");
       assert(matches && get("apply").disabled, "Title result was accepted without choice");
       updateChoice(matches, plink);
-      await wait(() => !get("lookup").disabled && cards()[1].textContent.includes("已有此 DOI"), "Title candidate did not recheck duplicates");
+      await wait(() => !get("lookup").disabled && cards()[1].textContent.includes("已在目标分类"), "Title candidate did not recheck collection membership");
       assert(get("apply").disabled, "Duplicate was eligible for import");
+    });
+    await check("Batch import files existing DOI matches and adds new records to the same collection", async () => {
+      const localDOI = "10.5555/centers-local-only";
+      const newDOI = "10.5555/centers-add-to-collection";
+      articles[newDOI] = { DOI: newDOI, title: ["New collection record"], type: "journal-article" };
+      const local = new Zotero.Item("document");
+      local.libraryID = collection.libraryID;
+      local.setField("title", "Local metadata must be preserved");
+      local.setField("extra", `DOI: ${localDOI}\nLocal notes`);
+      local.addToCollection(collection.id);
+      await local.saveTx();
+      const folder = new Zotero.Collection();
+      folder.libraryID = collection.libraryID;
+      folder.name = "Centers existing DOI destination";
+      await folder.saveTx();
+      const originalKey = plinkItem.key;
+      const unchangedLocalExtra = local.getField("extra");
+      try {
+        close(); await pane.collectionsView.selectByID("C" + folder.id);
+        await open("import");
+        get("entries").value = `${newDOI}\n${titlePlink}\n${localDOI}`;
+        await lookup();
+        assert(cards()[2].textContent.includes("可添加到") && cards()[2].querySelector(".include").checked,
+          "Local-only DOI did not offer to add the original item");
+        updateChoice(cards()[1].querySelector(".title-candidates"), plink);
+        await wait(() => !get("lookup").disabled && get("apply").textContent === "写入 3 条", "New and existing records were not selected together");
+        assert(!cards()[1].querySelector(".fields"), "A collection-only action exposed editable metadata");
+        await write();
+        const [created] = await engine.findDuplicates(collection.libraryID, newDOI);
+        assert(created && Zotero.Items.get(created).inCollection(folder.id), "New record was not imported");
+        assert(plinkItem.inCollection(folder.id) && plinkItem.inCollection(collection.id) && plinkItem.key === originalKey
+          && (await engine.findDuplicates(collection.libraryID, plink)).join() === String(plinkItem.id), "The original title match was copied or moved");
+        assert(local.inCollection(folder.id) && local.inCollection(collection.id) && local.getField("extra") === unchangedLocalExtra,
+          "The existing local-only item lost metadata or membership");
+        await lookup();
+        assert(get("apply").disabled && cards()[0].textContent.includes("已在目标分类") && cards()[2].textContent.includes("已在目标分类"),
+          "Repeat lookup offered to add items already in the collection");
+      } finally {
+        close(); await pane.collectionsView.selectByID("C" + collection.id);
+      }
     });
     await check("Right-click batch updates existing keys and keeps PDFs, collection, short title and Extra", async () => {
       const key = epdItem.key, otherKey = plinkItem.key;

@@ -50,7 +50,7 @@ window.addEventListener("DOMContentLoaded", () => {
 
   function showSources(parent, row) {
     const queried = row.candidate?.statuses || row.lookup?.statuses || [];
-    const refs = new Map(row.candidate?.records.map(record => [record.source, record.ref]) || []);
+    const refs = new Map(row.candidate?.records?.map(record => [record.source, record.ref]) || []);
     const detail = node("details");
     const unavailable = queried.filter(entry => entry.status === "已限流" || entry.status === "查询失败").length;
     detail.append(node("summary", unavailable ? `查询来源（${unavailable} 个暂不可用）` : "查询来源"));
@@ -89,6 +89,7 @@ window.addEventListener("DOMContentLoaded", () => {
   }
 
   function hasChanges(row) {
+    if (row.existing) return Boolean(destination.collectionID && !row.existing.inCollection);
     const { preview } = row;
     return Boolean(preview && (preview.type !== preview.original?.type
       || preview.fields.some(field => plannedValue(row, field) !== undefined)));
@@ -147,9 +148,10 @@ window.addEventListener("DOMContentLoaded", () => {
       unchanged.hidden = !row.preview || row.duplicate || row.saved || pending;
     };
     updateSelection();
-    include.setAttribute("aria-label", "写入此条目");
+    include.setAttribute("aria-label", row.existing ? "添加到目标分类" : "写入此条目");
     include.addEventListener("change", () => { row.included = include.checked; updateApply(); });
-    heading.append(include, node("h2", row.original?.title || row.preview?.fields.find(field => field.name === "title")?.options[0].value || row.query.value));
+    heading.append(include, node("h2", row.original?.title || row.existing?.title
+      || row.preview?.fields.find(field => field.name === "title")?.options[0].value || row.query.value));
     card.append(heading);
     if (row.lookup?.hits.length) {
       const select = node("select");
@@ -164,12 +166,7 @@ window.addEventListener("DOMContentLoaded", () => {
       select.addEventListener("change", () => pickTitle(row, select.value));
       card.append(select);
     }
-    if (!row.preview) {
-      card.append(node("p", row.message || (row.lookup?.hits.length ? "选择正确的标题与 DOI 后继续。" : "查询中…"), "muted"));
-      if (row.lookup?.statuses.length) showSources(card, row);
-      return card;
-    }
-    if (row.resolved.candidates.length > 1) {
+    if (row.candidate && row.resolved?.candidates.length > 1) {
       const select = node("select");
       select.className = "versions";
       select.setAttribute("aria-label", "文献版本");
@@ -181,6 +178,19 @@ window.addEventListener("DOMContentLoaded", () => {
       select.disabled = Boolean(busy || row.saved);
       select.addEventListener("change", () => selectVersion(row, Number(select.value)));
       card.append(select);
+    }
+    if (row.existing) {
+      card.append(node("p", row.candidate.doi, "muted"));
+      const message = !destination.collectionID ? "目标文库已有此 DOI" : row.existing.inCollection
+        ? "已在目标分类" : `文库已有此条目，可添加到「${destination.name}」`;
+      card.append(node("p", row.message || message, "muted"));
+      if (row.resolved.unresolvedVersion) card.append(node("p", "出版版本关系需要人工确认", "warning"));
+      return card;
+    }
+    if (!row.preview) {
+      card.append(node("p", row.message || (row.lookup?.hits.length ? "选择正确的标题与 DOI 后继续。" : "查询中…"), "muted"));
+      if (row.lookup?.statuses.length) showSources(card, row);
+      return card;
     }
     const summary = row.preview.fields.find(field => field.name === "date")?.options[0].value;
     card.append(node("p", [row.candidate.doi, plugin.typeLabel(row.preview.type), summary, row.candidate.relation].filter(Boolean).join(" · "), "muted"));
@@ -237,14 +247,33 @@ window.addEventListener("DOMContentLoaded", () => {
     applyButton.textContent = count ? `写入 ${count} 条` : "无待写入条目";
   }
 
-  async function chooseVersion(row, index) {
-    row.candidate = row.resolved.candidates[index];
-    row.changeType = Boolean(row.candidate.relation && row.original?.type === "preprint");
-    row.preview = engine.preview(row, row.candidate, dateMode.value, row.changeType);
+  async function chooseVersion(row, candidate) {
+    row.candidate = candidate;
+    row.preview = null;
+    row.existing = null;
+    row.duplicate = false;
+    row.included = false;
     row.choices = {};
     row.message = "";
-    const changedDOI = row.candidate.doi !== row.original?.doi;
-    row.duplicate = changedDOI && (await engine.findDuplicates(row.original?.libraryID || destination.libraryID, row.candidate.doi, row.original?.id)).length > 0;
+    if (importing) {
+      const item = await engine.findImportMatch(destination, candidate.doi);
+      if (item) {
+        row.existing = { id: item.id, title: item.getField("title"),
+          inCollection: Boolean(destination.collectionID && item.inCollection(destination.collectionID)) };
+        row.included = hasChanges(row) && !row.resolved.unresolvedVersion;
+        return;
+      }
+    }
+    if (!candidate.records) {
+      row.candidate = null;
+      row.message = "未查到可核对的文献，检查标识符或标题后重试。";
+      return;
+    }
+    row.changeType = Boolean(candidate.relation && row.original?.type === "preprint");
+    row.preview = engine.preview(row, candidate, dateMode.value, row.changeType);
+    if (row.original && candidate.doi !== row.original.doi) {
+      row.duplicate = (await engine.findDuplicates(row.original.libraryID, candidate.doi, row.original.id)).length > 0;
+    }
     const unreviewedNewAuthors = !row.preview.original && row.preview.authorConflict;
     row.included = !row.duplicate && !row.preview.titleMismatch && !row.preview.doiChanged && !row.original?.attachment
       && !row.resolved.unresolvedVersion && !row.changeType && !unreviewedNewAuthors;
@@ -252,7 +281,7 @@ window.addEventListener("DOMContentLoaded", () => {
 
   async function selectVersion(row, index) {
     setBusy("preview");
-    try { await chooseVersion(row, index); }
+    try { await chooseVersion(row, row.resolved.candidates[index]); }
     catch (error) { row.included = false; row.message = error.message; }
     finally { setBusy(""); render(); }
   }
@@ -260,7 +289,9 @@ window.addEventListener("DOMContentLoaded", () => {
   async function searchRow(row, query) {
     row.resolved = await session.lookup(query);
     if (!row.lookup) row.lookup = row.resolved;
-    if (row.resolved.candidates.length) await chooseVersion(row, row.resolved.preferred || 0);
+    const candidate = row.resolved.candidates[row.resolved.preferred || 0];
+    if (candidate) await chooseVersion(row, candidate);
+    else if (importing && query.kind === "doi" && !session.stopped) await chooseVersion(row, { doi: query.value });
     else row.message = row.resolved.hits.length ? "" : "未查到可核对的文献，检查标识符或标题后重试。";
   }
 
@@ -269,6 +300,7 @@ window.addEventListener("DOMContentLoaded", () => {
     row.chosenHit = doi;
     row.preview = null;
     row.candidate = null;
+    row.existing = null;
     row.included = false;
     row.message = "";
     if (!doi) { render(); return; }
@@ -322,11 +354,11 @@ window.addEventListener("DOMContentLoaded", () => {
 
   function planFor(row) {
     const fields = {};
-    for (const field of row.preview.fields) {
+    for (const field of row.preview?.fields || []) {
       const choice = plannedValue(row, field);
       if (choice !== undefined) fields[field.name] = choice;
     }
-    return { row, original: row.original, destination, candidate: row.candidate, preview: row.preview, fields };
+    return { row, original: row.original, destination, candidate: row.candidate, preview: row.preview, fields, existing: row.existing };
   }
 
   async function apply() {

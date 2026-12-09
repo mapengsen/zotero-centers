@@ -111,6 +111,13 @@ var CentersMetadataEngine = {
     }).map(row => row.itemID))];
   },
 
+  async findImportMatch(destination, doi) {
+    const ids = await this.findDuplicates(destination.libraryID, doi);
+    if (!ids.length) return null;
+    const matches = await Zotero.Items.getAsync(ids.sort((a, b) => a - b));
+    return (destination.collectionID && matches.find(item => item.inCollection(destination.collectionID))) || matches[0];
+  },
+
   async backup(item, original) {
     const directory = PathUtils.join(Zotero.DataDirectory.dir, "centers-metadata-backups");
     await IOUtils.makeDirectory(directory, { ignoreExisting: true });
@@ -133,12 +140,31 @@ var CentersMetadataEngine = {
   },
 
   async save(plan) {
-    const { original, destination, candidate, preview, fields } = plan;
+    const { original, destination, candidate, preview, fields, existing } = plan;
     const libraryID = original?.libraryID || destination?.libraryID;
     if (!Zotero.Libraries.get(libraryID)?.editable) throw new Error("目标文库不可编辑");
     let item, created, modified;
     try {
       return await Zotero.DB.executeTransaction(async () => {
+        let collection;
+        if (!original) {
+          if (destination.collectionID) {
+            collection = Zotero.Collections.get(destination.collectionID);
+            if (!collection || collection.deleted || collection.libraryID !== libraryID) throw new Error("目标分类已变化");
+          }
+          item = await this.findImportMatch(destination, candidate.doi);
+          if (item) {
+            if (!collection || item.inCollection(collection.id)) return { id: item.id, action: "无差异" };
+            if (!this.canEdit(item) || (existing && item.id !== existing.id)) {
+              throw new Error("已有条目已变化或不可编辑，请重新查询");
+            }
+            modified = true;
+            Zotero.UndoHistory.stageAction("undo-action-add-to-collection", { count: 1 });
+            await collection.addItems([item.id]);
+            return { id: item.id, action: "已添加到目标分类" };
+          }
+          if (existing) throw new Error("已有条目已变化，请重新查询");
+        }
         item = original && await Zotero.Items.getAsync(original.id);
         if (original && (!this.canEdit(item) || item.key !== original.key || this.snapshot(item).fingerprint !== original.fingerprint)) {
           throw new Error("条目在预览后已变化，请重新查询并预览");
@@ -149,7 +175,7 @@ var CentersMetadataEngine = {
         if ((!item || original.attachment || candidate.doi !== currentDOI) && doi !== candidate.doi) {
           throw new Error("请采用所选版本的 DOI");
         }
-        if (doi && (!original || original.attachment || doi !== currentDOI)
+        if (doi && original && (original.attachment || doi !== currentDOI)
           && (await this.findDuplicates(libraryID, doi, item?.id)).length) {
           throw new Error("该文库已有此 DOI，已跳过");
         }
@@ -160,9 +186,7 @@ var CentersMetadataEngine = {
           if (original?.attachment) {
             await this.backup(item, original);
             created.setCollections(item.getCollections());
-          } else if (destination.collectionID) {
-            const collection = Zotero.Collections.get(destination.collectionID);
-            if (!collection || collection.deleted || collection.libraryID !== libraryID) throw new Error("目标分类已变化");
+          } else if (collection) {
             created.addToCollection(collection.id);
           }
         } else {

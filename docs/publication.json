@@ -1,9 +1,9 @@
 {
   "repository": "https://github.com/mapengsen/zotero-centers",
-  "release": "https://github.com/mapengsen/zotero-centers/releases/tag/v1.2.16",
-  "version": "1.2.16",
-  "commit": "616b7ea9a0fc307b852d2ca45734dcc0e40292a6",
-  "sha256": "301ea9a94ce5801302b157f6b6d8cb9c20b3748c9dcfbb6806bbe8a6b30551a0",
+  "release": "https://github.com/mapengsen/zotero-centers/releases/tag/v1.2.17",
+  "version": "1.2.17",
+  "commit": "22ac9adc43a2eef9edea9ee4bfe2500fec2db471",
+  "sha256": "39467da82bdf30e608b42b339cfe344a1c3d15ebff2c4c188bdbf40ce60a91e5",
   "chineseStoreSubmission": "https://github.com/zotero-chinese/zotero-plugins/issues/357",
   "catalogChange": "https://github.com/zotero-chinese/zotero-plugins/compare/main...mapengsen:zotero-plugins:add-zotero-centers",
   "scraperPullRequest": "https://github.com/syt2/zotero-addons-scraper/pull/306",
@@ -13,21 +13,21 @@
     "mapengsen/zotero-plugins",
     "mapengsen/zotero-addons-scraper"
   ],
-  "verifiedAt": "2026-12-09T13:44:03.146647+00:00",
-  "buildCheck": "https://github.com/mapengsen/zotero-centers/actions/runs/48315371475",
-  "storeStatus": "Listed; version 1.2.16 is public on GitHub and awaiting scheduled collection by the Chinese store.",
+  "verifiedAt": "2026-12-10T07:30:54.599662+00:00",
+  "buildCheck": "https://github.com/mapengsen/zotero-centers/actions/runs/48496057493",
+  "storeStatus": "Listed; version 1.2.17 is public on GitHub and awaiting scheduled collection by the Chinese store.",
   "scraperMerged": true,
-  "releaseVerifiedAt": "2026-12-09T13:44:03.146647+00:00",
+  "releaseVerifiedAt": "2026-12-10T07:30:54.599662+00:00",
   "storeUpdatedForVersion": "1.2.15",
   "storeIndexedVersions": [
     "1.2.15"
   ],
   "scraperIndexedVersions": [
-    "1.2.15"
+    "1.2.16"
   ],
   "storeAutomaticUpdates": true,
   "storeURL": "https://plugins.zotero-chinese.com/",
   "catalogPullRequest": "https://github.com/zotero-chinese/zotero-plugins/pull/363",
   "storeCatalog": "https://raw.githubusercontent.com/zotero-chinese/zotero-plugins/gh-pages/plugins.json",
-  "storeVerifiedAt": "2026-12-09T13:44:03.146647+00:00"
+  "storeVerifiedAt": "2026-12-10T07:30:54.599662+00:00"
 }

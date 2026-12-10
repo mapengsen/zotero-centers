@@ -10,11 +10,12 @@ var CentersPDFCopyPlugin = {
 
     const chinese = Zotero.locale.startsWith("zh");
     const label = chinese ? "复制 PDF" : "Copy PDF";
+    const tooltip = chinese ? "复制本地 PDF 文件到剪贴板" : "Copy the local PDF file to the clipboard";
     const button = doc.createXULElement("toolbarbutton");
     button.id = "centers-copy-pdf-toolbar";
     button.className = "zotero-tb-button";
     button.setAttribute("label", label);
-    button.setAttribute("tooltiptext", chinese ? "复制本地 PDF 文件到剪贴板" : "Copy the local PDF file to the clipboard");
+    button.setAttribute("tooltiptext", tooltip);
     button.style.cssText = "width: auto; flex-shrink: 0; margin-inline-start: 8px; white-space: nowrap;";
     search.after(button);
 
@@ -26,6 +27,16 @@ var CentersPDFCopyPlugin = {
 
     const pane = window.ZoteroPane;
     let busy = false;
+    let feedbackTimer;
+    const showFeedback = (title, message) => {
+      window.clearTimeout(feedbackTimer);
+      button.setAttribute("label", title);
+      button.setAttribute("tooltiptext", message);
+      feedbackTimer = window.setTimeout(() => {
+        button.setAttribute("label", label);
+        button.setAttribute("tooltiptext", tooltip);
+      }, 2400);
+    };
     const selected = () => {
       const items = pane.getSelectedItems(false, { libraryTabOnly: true });
       if (items.length !== 1 || items[0].deleted) return null;
@@ -50,16 +61,16 @@ var CentersPDFCopyPlugin = {
         const path = await this.localPDF(item);
         if (!button.isConnected) return;
         if (!path) {
-          this.notify(window, chinese ? "未找到本地 PDF" : "No local PDF found",
+          showFeedback(chinese ? "未找到本地 PDF" : "No local PDF found",
             chinese ? "下载或恢复附件后再复制。" : "Download or restore the attachment, then try again.");
           return;
         }
         this.copyFile(path);
-        this.notify(window, chinese ? "已复制 PDF" : "PDF copied",
+        showFeedback(chinese ? "已复制 PDF" : "PDF copied",
           chinese ? "按 Ctrl+V 粘贴文件。" : "Press Ctrl+V to paste the file.");
       } catch (error) {
         Zotero.logError(error);
-        if (button.isConnected) this.notify(window, chinese ? "无法复制 PDF" : "Could not copy the PDF",
+        if (button.isConnected) showFeedback(chinese ? "无法复制 PDF" : "Could not copy the PDF",
           chinese ? "请重试。" : "Please try again.");
       } finally {
         busy = false;
@@ -71,6 +82,7 @@ var CentersPDFCopyPlugin = {
     itemMenu.addEventListener("popupshowing", showMenu);
     let view;
     this.windows.set(window, () => {
+      window.clearTimeout(feedbackTimer);
       view?.onSelect.removeListener(update);
       view?.onRefresh.removeListener(update);
       itemMenu.removeEventListener("popupshowing", showMenu);
@@ -107,14 +119,6 @@ var CentersPDFCopyPlugin = {
     transferable.addDataFlavor(flavor);
     transferable.setTransferData(flavor, Zotero.File.pathToFile(path));
     Services.clipboard.setData(transferable, null, Ci.nsIClipboard.kGlobalClipboard);
-  },
-
-  notify(window, title, message) {
-    const progress = new Zotero.ProgressWindow({ window });
-    progress.changeHeadline(title);
-    progress.addDescription(message);
-    progress.show();
-    progress.startCloseTimer(2200, false);
   },
 
   removeFromWindow(window) {

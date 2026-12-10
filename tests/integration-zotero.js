@@ -397,10 +397,17 @@ var IntegrationPromise = (async () => {
       const toolbar = doc.getElementById("centers-copy-pdf-toolbar");
       assert(toolbar?.previousElementSibling.classList.contains("global-search-status"), "Copy button is missing beside global search");
       const plugin = Centers.modules.pdfCopy;
-      const { copyFile, notify } = plugin;
+      const originalLabel = toolbar.getAttribute("label");
+      const copiedLabel = Zotero.locale.startsWith("zh") ? "已复制 PDF" : "PDF copied";
+      const originalOpenDialog = w.openDialog;
+      const { copyFile } = plugin;
       const copiedPaths = [];
+      const openedDialogs = [];
       plugin.copyFile = file => copiedPaths.push(file);
-      plugin.notify = () => {};
+      w.openDialog = function (...args) {
+        openedDialogs.push(args[0]);
+        return originalOpenDialog.apply(this, args);
+      };
       try {
         await searchUI("CentersCopyPDFProbe");
         await pane.itemsView.selectItems([item.id]);
@@ -408,6 +415,7 @@ var IntegrationPromise = (async () => {
         toolbar.click();
         await wait(() => copiedPaths.length === 1 && !toolbar.disabled, "Toolbar did not copy a PDF");
         assert(copiedPaths[0] === path && docIDs().join() === String(item.id), "Toolbar copied the wrong file or changed the search results");
+        assert(toolbar.getAttribute("label") === copiedLabel, "Copy confirmation did not appear in the toolbar");
 
         await search.clear(search.windows.get(w));
         await pane.collectionsView.selectByID("C" + parent.id);
@@ -421,12 +429,16 @@ var IntegrationPromise = (async () => {
           menu.dispatchEvent(new w.Event("command"));
           await wait(() => copiedPaths.length === i + 2 && !toolbar.disabled, "Item menu did not copy the selected attachment");
           assert(copiedPaths.at(-1) === path, "Item menu copied the wrong attachment");
+          assert(toolbar.getAttribute("label") === copiedLabel, "Item menu did not show its confirmation in the toolbar");
         }
         await pane.itemsView.selectItems([item.id, a.id]);
         assert(pane.getSelectedItems(true).length === 2, "Multiple-selection fixture did not select two visible items");
         await wait(() => toolbar.disabled, "Multiple selection did not disable the single-file command");
+        await wait(() => toolbar.getAttribute("label") === originalLabel, "Copy confirmation did not clear");
+        assert(!openedDialogs.length, "Copying a PDF opened a window that can take focus");
       } finally {
-        Object.assign(plugin, { copyFile, notify });
+        plugin.copyFile = copyFile;
+        w.openDialog = originalOpenDialog;
         await search.clear(search.windows.get(w));
       }
     });

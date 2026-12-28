@@ -25,6 +25,47 @@ test('Chinese, Unicode, whitespace, literal punctuation and blank input', () => 
   assert.deepEqual(core.matchEntries(rows, 'missing'), []);
 });
 
+test('EOv2 finds evo2, Evo 2 and Evo-2 by default and only literal substrings when disabled', () => {
+  const rows = [entry('shortTitle', 'evo2'), entry('title', 'Modelling with Evo 2', { itemID: 2, libraryID: 2 }),
+    entry('note', 'Evo-2', { itemID: 3, libraryID: 1 }), entry('title', 'Evo 3', { itemID: 4, libraryID: 1 }),
+    entry('title', 'Evo 20', { itemID: 5, libraryID: 1 })];
+  for (const query of ['EOv2', 'ＥＯｖ２', 'Eov 2']) {
+    assert.deepEqual(core.matchEntries(rows, query).map(r => r.id), [3, 2, 1]);
+    assert.deepEqual(core.matchEntries(rows, query, false), []);
+  }
+  assert.deepEqual(core.matchEntries(rows, 'EvO2', false).map(r => r.id), [1]);
+});
+
+test('one typo in a long word matches across fields and word swaps preserve phrase order', () => {
+  const rows = [entry('creator', 'James Anderson'), entry('annotationText', '中文文献检索'), entry('title', 'protein modelling')];
+  for (const query of ['Andreson', 'Andersn', 'Andderson', 'Andersan', '文献索检', 'protien modelling']) {
+    assert.equal(core.matchEntries(rows, query).length, 1, query);
+    assert.deepEqual(core.matchEntries(rows, query, false), [], query);
+  }
+  for (const query of ['Andresan', 'modelling protein', 'Ander.*', 'And(e)rson', 'Anderson'.repeat(100)]) {
+    assert.deepEqual(core.matchEntries(rows, query), [], query);
+  }
+});
+
+test('literal hits precede fuzzy hits and multiple matching fields remain a single reference', () => {
+  const other = { itemID: 2, libraryID: 1 };
+  const rows = [entry('title', 'Evo 2'), entry('tag', 'EOv2'), entry('title', 'evo2', other), entry('note', 'Evo 2', other)];
+  const hits = core.matchEntries(rows, 'EOv2');
+  assert.deepEqual(hits.map(r => r.id), [1, 2]);
+  assert.deepEqual(hits.map(r => r.rank), [1, 0]);
+  assert.deepEqual(hits[1].matches.map(m => m.field), ['title', 'note']);
+});
+
+test('numeric identifiers, short terms and punctuation do not expand into unrelated matches', () => {
+  const rows = [entry('title', '2026 DNA evo3'), entry('DOI', '10.1234/evo2'), entry('key', 'EVO2AB12'),
+    entry('url', 'https://example.org/evo2'), entry('extra', '10.1234/evo2')];
+  for (const query of ['2062', 'DAN', '10.1234/eov2', '.*', '(ab)+', 'evo4']) {
+    assert.deepEqual(core.matchEntries(rows, query), [], query);
+  }
+  assert.deepEqual(core.matchEntries(rows, 'eov2')[0].matches.map(m => m.field), ['extra']);
+  assert.equal(core.matchEntries(rows, '10.1234/evo2').length, 1);
+});
+
 test('deleted child, parent, attachment and cyclic ancestry are excluded', () => {
   const items = new Map([
     [1, root], [2, { itemID: 2, parentItemID: 1 }],

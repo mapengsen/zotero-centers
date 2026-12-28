@@ -229,6 +229,33 @@ var IntegrationPromise = (async () => {
       input.dispatchEvent(new w.Event("input", { bubbles: true }));
       await wait(() => !input.hasAttribute("aria-busy") && /篇$/.test(doc.querySelector(".global-search-status").textContent), "Search UI timed out");
     };
+    await check("Fuzzy search defaults on, finds EOv2 across libraries and toggles live without changing the query", async () => {
+      const toggle = doc.getElementById("global-search-fuzzy");
+      const input = doc.getElementById("global-search-input");
+      const status = doc.querySelector(".global-search-status");
+      assert(Zotero.Prefs.get(search.fuzzyPref, true) === undefined && toggle?.checked
+        && toggle.getBoundingClientRect().width > 0, "Fresh profile must show an enabled fuzzy search checkbox");
+      b.setField("shortTitle", "evo2"); await b.saveTx();
+      groupItem.setField("shortTitle", "Evo 2"); await groupItem.saveTx();
+      try {
+        await searchUI("EOv2");
+        assert(docIDs().length === 2 && docIDs().includes(b.id) && docIDs().includes(groupItem.id)
+          && status.textContent === "2 篇 · 模糊 2 篇", "Missing fuzzy matches in the native item tree");
+        toggle.click();
+        await wait(() => !input.hasAttribute("aria-busy") && status.textContent === "0 篇" && !docIDs().length,
+          "Turning off fuzzy matching left stale results");
+        assert(input.value === "EOv2" && Zotero.Prefs.get(search.fuzzyPref, true) === false, "Disabled choice or query was lost");
+        await searchUI("EVO2");
+        assert(docIDs().join() === String(b.id), "Literal mode no longer matches case-insensitive substrings");
+        toggle.click();
+        await wait(() => !input.hasAttribute("aria-busy") && docIDs().length === 2
+          && status.textContent === "2 篇 · 模糊 1 篇", "Re-enabling did not restore the additional match");
+      } finally {
+        if (!toggle.checked) toggle.click();
+        await search.clear(search.windows.get(w));
+      }
+      assert(pane.getCollectionTreeRows()[0].id === "C" + parent.id, "Fuzzy search did not restore the prior folder");
+    });
     await check("Integrated global search finds metadata and child notes", async () => {
       assert((await search.engine.search(w, "CentersNoteMarker")).some(result => result.id === a.id), "Child note search missing");
       await searchUI("CentersSharedMarker");
@@ -446,13 +473,16 @@ var IntegrationPromise = (async () => {
     await suite("Editable Notes", "suite-notes.js", "notes.json");
     await suite("Metadata", "suite-metadata.js", "metadata.json");
     await check("Disable cleans up all combined features and re-enable restores one copy", async () => {
+      doc.getElementById("global-search-fuzzy").click();
       await Centers.shutdown(false);
-      assert(!doc.getElementById("global-search-input") && !doc.getElementById("title-merge-tools")
+      assert(!doc.getElementById("global-search-input") && !doc.getElementById("global-search-fuzzy") && !doc.getElementById("title-merge-tools")
         && !doc.getElementById("centers-metadata-toolbar") && !doc.getElementById("centers-collapse-collections")
         && !doc.getElementById("centers-auto-locate-collections")
         && !doc.querySelector(".centers-collection-count"), "Combined UI not removed");
       await Centers.init(info); Centers.addToWindow(w);
       await wait(() => doc.querySelectorAll("#global-search-input").length === 1 && Centers.modules.metrics.columnKey, "Features not restored");
+      assert(doc.querySelectorAll("#global-search-fuzzy").length === 1 && !doc.getElementById("global-search-fuzzy").checked,
+        "Fuzzy search did not remember the disabled setting");
       assert(doc.querySelectorAll("#centers-metadata-toolbar").length === 1, "Metadata toolbar not restored");
       assert(doc.querySelectorAll("#centers-collapse-collections").length === 1, "Collapse toolbar not restored");
       assert(doc.querySelectorAll("#centers-auto-locate-collections").length === 1, "Auto-locate toolbar not restored");

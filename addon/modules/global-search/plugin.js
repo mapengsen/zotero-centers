@@ -1,6 +1,7 @@
 var GlobalSearchPlugin = {
   windows: new Map(),
   engine: GlobalSearchEngine,
+  fuzzyPref: "extensions.zoteroCenters.fuzzySearch",
 
   init(info) {
     Object.assign(this, info);
@@ -42,7 +43,7 @@ var GlobalSearchPlugin = {
     input.placeholder = "全局搜索：所有文库 · 任意字段";
     input.setAttribute("aria-label", "全局搜索所有文库的任意字段");
     input.setAttribute("aria-controls", "zotero-items-tree");
-    input.title = "搜索标题、作者、摘要、DOI、其他、标签、笔记、批注等；任一字段包含输入内容即可。Ctrl+Alt+F";
+    input.title = "搜索标题、作者、摘要、DOI、其他、标签、笔记、批注等。Ctrl+Alt+F";
     const clear = html("button", "global-search-clear", "×");
     clear.type = "button";
     clear.title = "清空搜索（Esc）";
@@ -53,12 +54,20 @@ var GlobalSearchPlugin = {
     if (spacer) spacer.replaceWith(host);
     else toolbar.insertBefore(host, doc.getElementById("zotero-tb-search"));
 
+    const fuzzyLabel = html("label", "global-search-fuzzy");
+    const fuzzy = html("input");
+    fuzzy.id = "global-search-fuzzy";
+    fuzzy.type = "checkbox";
+    fuzzy.checked = Zotero.Prefs.get(this.fuzzyPref, true) ?? true;
+    fuzzyLabel.title = "允许相邻字母颠倒或长单词的一处拼写错误。例如输入 EOv2 可找到 Evo 2。取消勾选可恢复原来的搜索方式。";
+    fuzzyLabel.append(fuzzy, "模糊搜索");
+    host.append(fuzzyLabel);
     const status = html("span", "global-search-status");
     status.setAttribute("role", "status");
     status.setAttribute("aria-live", "polite");
     status.hidden = true;
     host.append(status);
-    const state = { window, host, spacer, css, input, status, active: false,
+    const state = { window, host, spacer, css, input, fuzzy, status, active: false,
       resultsByLibrary: new Map(), patches: new Map(), token: 0, timer: null,
       composing: false, changing: false, cleanups: [], queue: Promise.resolve() };
     this.windows.set(window, state);
@@ -82,6 +91,13 @@ var GlobalSearchPlugin = {
     pane.onCollectionSelected = selectionWrapper;
     state.cleanups.push(() => {
       if (pane.onCollectionSelected === selectionWrapper) pane.onCollectionSelected = originalSelection;
+    });
+    on(fuzzy, "change", () => {
+      Zotero.Prefs.set(this.fuzzyPref, fuzzy.checked, true);
+      for (const current of this.windows.values()) {
+        current.fuzzy.checked = fuzzy.checked;
+        if (current.input.value.trim() && !current.composing) this.schedule(current, 0);
+      }
     });
     on(input, "input", () => { if (!state.composing) this.schedule(state); });
     on(input, "compositionstart", () => { state.composing = true; window.clearTimeout(state.timer); state.token++; });
@@ -127,12 +143,13 @@ var GlobalSearchPlugin = {
     state.input.setAttribute("aria-busy", "true");
     state.timer = state.window.setTimeout(async () => {
       try {
-        const results = await this.engine.search(state.window, query);
+        const results = await this.engine.search(state.window, query, state.fuzzy.checked);
         await this.enqueue(state, async () => {
           if (state.token !== token || !this.windows.has(state.window)) return;
           await this.showResults(state, results);
           if (state.token !== token) return;
-          state.status.textContent = `${results.length} 篇`;
+          const extra = results.filter(result => result.rank === 0).length;
+          state.status.textContent = `${results.length} 篇` + (extra ? ` · 模糊 ${extra} 篇` : "");
           state.input.title = `找到 ${results.length} 篇，结果显示于下方原生文献列表。清空或 Esc 返回原视图。`;
         });
       }

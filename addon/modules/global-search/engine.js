@@ -78,9 +78,9 @@ var GlobalSearchEngine = {
     return entries;
   },
 
-  async search(window, query) {
+  async search(window, query, fuzzy = true) {
     if (!GlobalSearchCore.normalize(query)) return [];
-    return GlobalSearchCore.matchEntries(await this.getIndex(window), query);
+    return GlobalSearchCore.matchEntries(await this.getIndex(window), query, fuzzy);
   }
 };
 if (typeof module !== "undefined") module.exports = GlobalSearchEngine;

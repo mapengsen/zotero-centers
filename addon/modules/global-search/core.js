@@ -4,6 +4,21 @@ var GlobalSearchCore = (() => {
     return String(value ?? "").normalize("NFKC").toLowerCase().replace(/\s+/gu, " ").trim();
   }
 
+  function recentQueries(values) {
+    const seen = new Set(), history = [];
+    for (const value of values) {
+      if (typeof value !== "string") continue;
+      const text = value.trim();
+      if (!text || text.length > 1024) continue;
+      const key = normalize(text);
+      if (seen.has(key)) continue;
+      seen.add(key);
+      history.push(text);
+      if (history.length === 20) break;
+    }
+    return history;
+  }
+
   function rootFor(id, items) {
     const seen = new Set();
     while (id) {
@@ -99,6 +114,6 @@ var GlobalSearchCore = (() => {
     return (start ? "…" : "") + text.slice(start, start + length)
       + (start + length < text.length ? "…" : "");
   }
-  return { normalize, rootFor, makeEntry, matchEntries, snippet };
+  return { normalize, recentQueries, rootFor, makeEntry, matchEntries, snippet };
 })();
 if (typeof module !== "undefined") module.exports = GlobalSearchCore;

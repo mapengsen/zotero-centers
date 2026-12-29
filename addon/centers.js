@@ -54,7 +54,7 @@ var CentersPlugin = {
     this.ready = false;
     Object.assign(this, info);
     await this.pauseLegacy();
-    const search = this.loadModule("global-search", ["core.js", "engine.js", "plugin.js"], "GlobalSearchPlugin");
+    const search = this.loadModule("global-search", ["core.js", "engine.js", "history.js", "plugin.js"], "GlobalSearchPlugin");
     const inline = this.loadModule("inline-extra", ["inline-extra.js"], "InlineExtraPlugin");
     const merge = this.loadModule("title-merge", ["core.js", "engine.js", "plugin.js"], "TitleMergePlugin");
     const metadata = this.loadModule("metadata", ["core.js", "sources.js", "engine.js", "plugin.js"], "CentersMetadataPlugin");

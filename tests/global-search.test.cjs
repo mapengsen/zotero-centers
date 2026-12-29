@@ -25,6 +25,16 @@ test('Chinese, Unicode, whitespace, literal punctuation and blank input', () => 
   assert.deepEqual(core.matchEntries(rows, 'missing'), []);
 });
 
+test('recent searches preserve the newest spelling and cap unique local entries at twenty', () => {
+  const terms = ['  ＥＶＯ２  ', ' alpha   genome ', '中文搜索', 'evo2', 'ALPHA genome',
+    '', '  ', null, 3, {}, 'x'.repeat(1025)];
+  assert.deepEqual(core.recentQueries(terms), ['ＥＶＯ２', 'alpha   genome', '中文搜索']);
+  const recent = core.recentQueries(['Evo2', ...terms, ...Array.from({length: 25}, (_, i) => String(i))]);
+  assert.equal(recent.length, 20);
+  assert.equal(recent[0], 'Evo2');
+  assert.equal(recent.at(-1), '16');
+});
+
 test('EOv2 finds evo2, Evo 2 and Evo-2 by default and only literal substrings when disabled', () => {
   const rows = [entry('shortTitle', 'evo2'), entry('title', 'Modelling with Evo 2', { itemID: 2, libraryID: 2 }),
     entry('note', 'Evo-2', { itemID: 3, libraryID: 1 }), entry('title', 'Evo 3', { itemID: 4, libraryID: 1 }),

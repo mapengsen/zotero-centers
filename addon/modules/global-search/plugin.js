@@ -40,6 +40,7 @@ var GlobalSearchPlugin = {
     const input = html("input");
     input.id = "global-search-input";
     input.type = "search";
+    input.autocomplete = "off";
     input.placeholder = "全局搜索：所有文库 · 任意字段";
     input.setAttribute("aria-label", "全局搜索所有文库的任意字段");
     input.setAttribute("aria-controls", "zotero-items-tree");
@@ -71,18 +72,25 @@ var GlobalSearchPlugin = {
       resultsByLibrary: new Map(), patches: new Map(), token: 0, timer: null,
       composing: false, changing: false, cleanups: [], queue: Promise.resolve() };
     this.windows.set(window, state);
-    const on = (target, event, listener) => {
-      target.addEventListener(event, listener);
-      state.cleanups.push(() => target.removeEventListener(event, listener));
+    const on = (target, event, listener, capture = false) => {
+      target.addEventListener(event, listener, capture);
+      state.cleanups.push(() => target.removeEventListener(event, listener, capture));
     };
+    const runQuery = (submit = false) => {
+      state.history.begin(input.value.trim(), submit);
+      this.schedule(state, submit ? 0 : 250);
+    };
+    state.history = GlobalSearchHistory.attach(state, box, html, on, runQuery);
     const pane = window.ZoteroPane;
     const originalSelection = pane.onCollectionSelected;
     const selectionWrapper = async (...args) => {
       // A deliberate sidebar selection leaves global mode before the native handler runs.
       if (!state.changing && (state.active || state.input.value)) {
+        state.history.end();
         state.window.clearTimeout(state.timer);
         state.token++;
         state.input.value = "";
+        state.input.removeAttribute("aria-busy");
         state.status.hidden = true;
         await this.leave(state, false);
       }
@@ -99,18 +107,22 @@ var GlobalSearchPlugin = {
         if (current.input.value.trim() && !current.composing) this.schedule(current, 0);
       }
     });
-    on(input, "input", () => { if (!state.composing) this.schedule(state); });
-    on(input, "compositionstart", () => { state.composing = true; window.clearTimeout(state.timer); state.token++; });
-    on(input, "compositionend", () => { state.composing = false; this.schedule(state); });
+    on(input, "input", () => { if (!state.composing) runQuery(); });
+    on(input, "compositionstart", () => {
+      state.history.end();
+      state.composing = true; window.clearTimeout(state.timer); state.token++;
+    });
+    on(input, "compositionend", () => { state.composing = false; runQuery(); });
     on(input, "keydown", event => {
       if (event.isComposing || state.composing) return;
+      if (state.history.handleKey(event)) return;
       if (event.key === "Escape") {
         event.preventDefault(); event.stopPropagation(); this.clear(state);
       }
-      if (event.key === "Enter") { event.preventDefault(); this.schedule(state, 0); }
+      if (event.key === "Enter") { event.preventDefault(); runQuery(true); }
       if (event.key === "ArrowDown") { event.preventDefault(); pane.itemsView?.focus(); }
     });
-    on(clear, "click", () => { this.clear(state); input.focus(); });
+    on(clear, "click", () => { input.focus(); this.clear(state); });
     on(window, "keydown", event => {
       if (event.ctrlKey && event.altKey && !event.shiftKey && event.code === "KeyF") {
         event.preventDefault(); input.focus(); input.select();
@@ -151,6 +163,7 @@ var GlobalSearchPlugin = {
           const extra = results.filter(result => result.rank === 0).length;
           state.status.textContent = `${results.length} 篇` + (extra ? ` · 模糊 ${extra} 篇` : "");
           state.input.title = `找到 ${results.length} 篇，结果显示于下方原生文献列表。清空或 Esc 返回原视图。`;
+          state.history.complete(query);
         });
       }
       catch (error) {
@@ -277,6 +290,7 @@ var GlobalSearchPlugin = {
   },
 
   async clear(state, restore = true) {
+    state.history.end();
     state.window.clearTimeout(state.timer);
     state.token++;
     state.input.value = "";

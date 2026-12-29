@@ -1,8 +1,8 @@
 **zotero-centers** 已收录于 Zotero 中文插件商店，支持 Zotero **10.0.x**。商店通过现有条目自动采集正式发行版。
 
 - 仓库：https://github.com/mapengsen/zotero-centers
-- 正式发行版：https://github.com/mapengsen/zotero-centers/releases/tag/v1.2.18
-- 安装包：https://github.com/mapengsen/zotero-centers/releases/download/v1.2.18/zotero-centers-1.2.18.xpi
+- 正式发行版：https://github.com/mapengsen/zotero-centers/releases/tag/v1.2.19
+- 安装包：https://github.com/mapengsen/zotero-centers/releases/download/v1.2.19/zotero-centers-1.2.19.xpi
 - 插件商店：https://plugins.zotero-chinese.com/
 - 自动更新：https://github.com/mapengsen/zotero-centers/releases/latest/download/updates.json
 - 插件 ID：`zotero-centers@mapengsen.github.io`
@@ -26,5 +26,7 @@
 1.2.17 将「复制 PDF」的结果提示放在工具栏按钮上，修复切换到其他应用后焦点被拉回 Zotero 的问题。验证报告见 `docs/validation-1.2.17.json`。
 
 1.2.18 默认开启全局模糊搜索。输入 `EOv2` 可以找到 `evo2` 和 `Evo 2`，搜索框旁可随时关闭并记住设置。验证报告见 `docs/validation-1.2.18.json`。
+
+1.2.19 支持查看最近 20 条本地搜索历史。点击记录可重新搜索，支持单条删除和确认后清空全部。删除历史不影响当前搜索结果和文献。验证报告见 `docs/validation-1.2.19.json`。
 
 收录记录见 [中文插件商店 #357](https://github.com/zotero-chinese/zotero-plugins/issues/357) 和 [插件爬虫 #306](https://github.com/syt2/zotero-addons-scraper/pull/306)。

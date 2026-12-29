@@ -10,7 +10,7 @@ var IntegrationPromise = (async () => {
   const check = async (name, fn) => {
     results.running = name; await save();
     try { await fn(); results.checks.push(name); }
-    catch (error) { results.failures.push({ name, message: String(error), stack: error.stack }); }
+    catch (error) { results.failures.push({ name, message: String(error), stack: error?.stack }); }
     await save();
   };
   const suite = async (name, file, resultFile) => {
@@ -256,6 +256,65 @@ var IntegrationPromise = (async () => {
       }
       assert(pane.getCollectionTreeRows()[0].id === "C" + parent.id, "Fuzzy search did not restore the prior folder");
     });
+    const historyPref = "extensions.zoteroCenters.searchHistory";
+    const savedQueries = () => JSON.parse(Zotero.Prefs.get(historyPref, true) || "[]");
+    await check("Global search history records completed terms, replays them and deletes without changing search results", async () => {
+      const input = doc.getElementById("global-search-input");
+      const panel = doc.getElementById("global-search-history");
+      const trigger = doc.querySelector(".global-search-history-trigger");
+      const clear = panel.querySelector(".global-search-history-clear");
+      const toggle = doc.getElementById("global-search-fuzzy");
+      const status = doc.querySelector(".global-search-status");
+      const entries = () => [...panel.querySelectorAll(".global-search-history-use")];
+      const press = (node, key) => node.dispatchEvent(new w.KeyboardEvent("keydown", { key, bubbles: true, cancelable: true }));
+      try {
+        assert(trigger.getBoundingClientRect().width > 0 && savedQueries().includes("EVO2"), "History button or completed query missing");
+        input.focus(); input.click();
+        assert(!panel.hidden && entries()[0].textContent === "EVO2", "Clicking search did not show recent terms");
+        const pos = entries()[0].getBoundingClientRect();
+        assert(pos.width > 0 && pos.top > input.getBoundingClientRect().bottom
+          && doc.elementFromPoint(pos.left + 10, pos.top + 6) === entries()[0], "History is obscured by the native table");
+        press(input, "ArrowDown");
+        assert(doc.activeElement === entries()[0], "Down arrow did not focus recent searches");
+        press(entries()[0], "Escape");
+        assert(panel.hidden && doc.activeElement === input, "Escape did not return to the search box");
+        await searchUI("CentersNoteM");
+        await searchUI("CentersNoteMarker");
+        await wait(() => savedQueries()[0] === "CentersNoteMarker", "Idle search was not saved");
+        assert(!savedQueries().includes("CentersNoteM") && panel.hidden, "Saved a partial term or covered search results");
+        await searchUI("CentersSharedMarker");
+        press(input, "Enter");
+        await wait(() => !input.hasAttribute("aria-busy") && savedQueries()[0] === "CentersSharedMarker", "Submitted term missing");
+        trigger.click();
+        assert(entries()[1]?.textContent === "CentersNoteMarker", "Recency order incorrect");
+        entries()[1].click();
+        await wait(() => !input.hasAttribute("aria-busy") && input.value === "CentersNoteMarker"
+          && docIDs().join() === String(a.id) && status.textContent === "1 篇", "History did not run the original search");
+        assert(panel.hidden && savedQueries()[0] === "CentersNoteMarker"
+          && savedQueries().filter(x => x === "CentersNoteMarker").length === 1, "History replay was duplicated");
+        trigger.click();
+        panel.querySelector(".global-search-history-remove").click();
+        assert(!panel.hidden && !savedQueries().includes("CentersNoteMarker") && savedQueries().includes("CentersSharedMarker")
+          && docIDs().join() === String(a.id) && input.value === "CentersNoteMarker", "Single deletion changed search or removed other entries");
+        toggle.click();
+        await wait(() => !input.hasAttribute("aria-busy"), "Fuzzy toggle did not settle");
+        assert(!savedQueries().includes("CentersNoteMarker"), "Background search restored deleted history");
+        // Clear history while another query is still waiting for the event loop.
+        press(input, "Enter");
+        trigger.click();
+        clear.click();
+        assert(savedQueries().length && clear.textContent === "确认清空", "Missing confirmation before clearing history");
+        clear.click();
+        await wait(() => !input.hasAttribute("aria-busy"), "Pending search failed to settle after clearing history");
+        assert(Zotero.Prefs.get(historyPref, true) === undefined && !entries().length && !panel.hidden,
+          "Clear all left stored or visible history");
+        assert(input.value === "CentersNoteMarker" && docIDs().join() === String(a.id), "Clearing history cleared the active query");
+      } finally {
+        if (!toggle.checked) toggle.click();
+        await search.clear(search.windows.get(w));
+      }
+      assert(!savedQueries().length, "Leaving a search restored deleted history");
+    });
     await check("Integrated global search finds metadata and child notes", async () => {
       assert((await search.engine.search(w, "CentersNoteMarker")).some(result => result.id === a.id), "Child note search missing");
       await searchUI("CentersSharedMarker");
@@ -473,16 +532,21 @@ var IntegrationPromise = (async () => {
     await suite("Editable Notes", "suite-notes.js", "notes.json");
     await suite("Metadata", "suite-metadata.js", "metadata.json");
     await check("Disable cleans up all combined features and re-enable restores one copy", async () => {
+      const lastQuery = savedQueries()[0];
       doc.getElementById("global-search-fuzzy").click();
       await Centers.shutdown(false);
       assert(!doc.getElementById("global-search-input") && !doc.getElementById("global-search-fuzzy") && !doc.getElementById("title-merge-tools")
         && !doc.getElementById("centers-metadata-toolbar") && !doc.getElementById("centers-collapse-collections")
-        && !doc.getElementById("centers-auto-locate-collections")
+        && !doc.getElementById("centers-auto-locate-collections") && !doc.getElementById("global-search-history")
         && !doc.querySelector(".centers-collection-count"), "Combined UI not removed");
       await Centers.init(info); Centers.addToWindow(w);
       await wait(() => doc.querySelectorAll("#global-search-input").length === 1 && Centers.modules.metrics.columnKey, "Features not restored");
       assert(doc.querySelectorAll("#global-search-fuzzy").length === 1 && !doc.getElementById("global-search-fuzzy").checked,
         "Fuzzy search did not remember the disabled setting");
+      doc.querySelector(".global-search-history-trigger").click();
+      assert(lastQuery && doc.querySelectorAll("#global-search-history").length === 1
+        && doc.querySelector(".global-search-history-use")?.textContent === lastQuery, "Search history lost on reload");
+      doc.querySelector(".global-search-history-trigger").click();
       assert(doc.querySelectorAll("#centers-metadata-toolbar").length === 1, "Metadata toolbar not restored");
       assert(doc.querySelectorAll("#centers-collapse-collections").length === 1, "Collapse toolbar not restored");
       assert(doc.querySelectorAll("#centers-auto-locate-collections").length === 1, "Auto-locate toolbar not restored");
